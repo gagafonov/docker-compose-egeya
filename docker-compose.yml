@@ -1,0 +1,63 @@
+services:
+  mysql:
+    image: mysql:$MYSQL_VERSION
+    container_name: mysql
+    environment:
+      MYSQL_USER: $MYSQL_USER
+      MYSQL_DATABASE: $MYSQL_DATABASE
+      MYSQL_PASSWORD: $MYSQL_PASSWORD
+      MYSQL_ROOT_PASSWORD: $MYSQL_ROOT_PASSWORD
+    logging:
+      driver: json-file
+      options:
+        max-file: 5
+        max-size: 1m
+    restart: unless-stopped
+    entrypoint: mysqld
+    command: |
+      --default-authentication-plugin=mysql_native_password --skip-host-cache --skip-name-resolve --skip-log-bin --disable-log-bin
+    volumes:
+      - mysql_data:/var/lib/mysql
+    configs:
+      - source: .my.cnf
+        target: /root/.my.cnf
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping']
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  blog:
+    container_name: blog
+    environment:
+      VIRTUAL_HOST: $VIRTUAL_HOST
+    logging:
+      driver: json-file
+      options:
+        max-file: 5
+        max-size: 1m
+    restart: unless-stopped
+    build:
+      context: .
+      args:
+        PHP_VERSION: $PHP_VERSION
+        AEGEYA_VERSION: $AEGEYA_VERSION
+    depends_on:
+      - mysql
+    ports:
+      - 8080:80
+    volumes:
+      - blog_data:/var/www/html
+
+volumes:
+  mysql_data:
+    driver: local
+  blog_data:
+    driver: local
+
+configs:
+  .my.cnf:
+    content: |
+      [client]
+      user=root
+      password=$MYSQL_ROOT_PASSWORD
